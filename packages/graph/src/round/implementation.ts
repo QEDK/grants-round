@@ -1,5 +1,6 @@
 import {
   NewProjectApplication as NewProjectApplicationEvent,
+  ProjectsMetaPtrUpdated as ProjectsMetaPtrUpdatedEvent,
   RoleGranted as RoleGrantedEvent,
   RoleRevoked as RoleRevokedEvent
 } from "../../generated/templates/RoundImplementation/RoundImplementation";
@@ -11,7 +12,7 @@ import {
   RoundRole,
   RoundProject
 } from "../../generated/schema";
-import { generateID } from "../utils";
+import { fetchMetaPtrData, generateID } from "../utils";
 import { store } from '@graphprotocol/graph-ts';
 
 
@@ -125,4 +126,61 @@ export function handleNewProjectApplication(event: NewProjectApplicationEvent): 
   project.metaPtr = metaPtr.id;
   project.status = "PENDING";
   project.save();
+}
+
+/**
+ * Handles indexing on ProjectsMetaPtrUpdatedEvent event.
+ *  - retrieve & parses object from metaPtr
+ *  - gets list of projects on which a review decision has been made
+ *  - load and update the status of that project entity
+ * 
+ * @param event ProjectsMetaPtrUpdatedEvent
+ */
+export function handleProjectsMetaPtrUpdated(event: ProjectsMetaPtrUpdatedEvent): void {
+
+  const _round = event.address.toHex();
+  
+  const _metaPtr = event.params.newMetaPtr;
+  
+  const protocol = _metaPtr[0].toI32();
+  const pointer = _metaPtr[1].toString();
+
+  const metaPtrData = fetchMetaPtrData(protocol, pointer);
+
+  if (!metaPtrData) return;
+
+  const _projects = metaPtrData.toArray();
+
+  for (let i = 0; i < _projects.length; i++) {
+    
+    // construct projectId
+    const _project = _projects[i].toObject();
+
+    const _id =  _project.get("id")
+    if (!_id) continue;
+    const projectId = [_id.toString(), _round].join('-');
+
+    // get status of project
+    let status = _project.get("status");
+    if (!status) continue;
+    
+
+    // get status of project
+    let payout_address = _project.get("payout_address");
+    if (!payout_address) continue;
+
+    // load project entity
+    let project = RoundProject.load(projectId);
+    
+    // skip if project cannot be loaded
+    if (!project || !status || !payout_address) continue;
+
+    // update project status
+    project.status = status.toString();
+
+    // update project payout address
+    project.payoutAddress = payout_address.toString();
+
+    project.save();
+  }
 }

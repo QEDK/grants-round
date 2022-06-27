@@ -121,7 +121,7 @@ You can do this by two means :
 ```graphql
 {
   rounds(where:{
-    id: "0x7581e65b04da761ef3311997ec04bf3046013c96"
+    id: "0xe0770eeccad16cced1ecf596f4d8c9790d8194f1"
   }) {
     id
     projects {
@@ -142,7 +142,7 @@ You can do this by two means :
 ```graphql
 {
   roundProjects(where: {
-    round:"0x7581e65b04da761ef3311997ec04bf3046013c96"
+    round:"0xe0770eeccad16cced1ecf596f4d8c9790d8194f1"
   }) {
     id
     status
