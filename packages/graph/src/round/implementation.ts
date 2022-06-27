@@ -13,7 +13,7 @@ import {
   RoundProject
 } from "../../generated/schema";
 import { fetchMetaPtrData, generateID } from "../utils";
-import { store } from '@graphprotocol/graph-ts';
+import { JSONValue, JSONValueKind, store } from '@graphprotocol/graph-ts';
 
 
 // @dev: Enum for different states a project application can be in
@@ -158,29 +158,42 @@ export function handleProjectsMetaPtrUpdated(event: ProjectsMetaPtrUpdatedEvent)
 
     const _id =  _project.get("id")
     if (!_id) continue;
-    const projectId = [_id.toString(), _round].join('-');
-
-    // get status of project
-    let status = _project.get("status");
-    if (!status) continue;
-    
-
-    // get status of project
-    let payout_address = _project.get("payout_address");
-    if (!payout_address) continue;
+    const projectId = [_id.toString().toLowerCase(), _round].join('-');
 
     // load project entity
     let project = RoundProject.load(projectId);
+
+    let isProjectUpdated = false;
     
     // skip if project cannot be loaded
-    if (!project || !status || !payout_address) continue;
+    if (!project) continue;
 
-    // update project status
-    project.status = status.toString();
+    // get status of project
+    let status = _project.get("status");
 
-    // update project payout address
-    project.payoutAddress = payout_address.toString();
+    // get payout address of project
+    let payoutAddress = _project.get("payoutAddress");
 
-    project.save();
+    if (
+      status &&
+      status.kind == JSONValueKind.STRING &&
+      status.toString() != project.status
+    ) {
+      // update project status
+      project.status = status.toString();
+      isProjectUpdated = true;
+    }
+
+    if (
+      payoutAddress &&
+      payoutAddress.kind == JSONValueKind.STRING &&
+      payoutAddress.toString() != project.payoutAddress
+    ) {
+      // update project payout address
+      project.payoutAddress = payoutAddress.toString();
+      isProjectUpdated = true;
+    }
+
+    if (isProjectUpdated) project.save();
   }
 }
